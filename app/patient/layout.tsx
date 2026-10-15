@@ -61,42 +61,82 @@ export default function PatientLayout({ children }: { children: React.ReactNode 
     setTodayStr(new Date().toLocaleDateString(mm ? 'my-MM' : 'en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }));
   }, [mm]);
 
-  useEffect(() => {
-    const raw = localStorage.getItem('medihug_patient');
-    if (!raw) { setAvatarLoading(false); setAuthChecked(true); return; }
-    const { phone, name } = JSON.parse(raw) as { phone: string; name?: string };
-    setPatientPhone(phone);
-    if (name) setPatientName(name);
-    setAuthChecked(true);
-    fetch(`/api/patient/points?phone=${encodeURIComponent(phone)}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setPointsBalance(d.balance ?? 0); })
-      .catch(() => {});
-    fetch(`/api/patient/profile?phone=${encodeURIComponent(phone)}`)
-      .then(r => r.json())
-      .then(d => {
-        // Non-patient accounts (admins etc.) must never land in the patient portal, even if
-        // they went through the patient sign-in/OTP flow — kick them to their real portal.
-        // A phone can hold several roles; it only needs to be a patient among them.
-        const roles: string[] = d.user?.roles ?? (d.user?.role ? [d.user.role] : []);
-        if (d.user?.role && !roles.includes('PATIENT')) {
-          localStorage.removeItem('medihug_patient');
-          setPortalBlocked(true);
-          const ADMIN_ROLES = ['SUPER_ADMIN', 'CO_ADMIN', 'PARTNER_MANAGER', 'POS_ADMIN', 'SUPPORT_ADMIN', 'MODERATOR'];
-          router.replace(ADMIN_ROLES.includes(d.user.role) ? '/admin/login' : '/signin');
-          return;
-        }
-        if (d.user?.profileImage) setAvatarUrl(d.user.profileImage);
-        if (d.user?.name) setPatientName(d.user.name);
-      })
-      .catch(() => {})
-      .finally(() => setAvatarLoading(false));
+  const signOut = async (href = '/signin') => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    localStorage.removeItem('medihug_patient');
+    window.location.href = href;
+  };
 
+  useEffect(() => {
+    let cancelled = false;
     const onAvatarUpdate = (e: Event) => setAvatarUrl((e as CustomEvent<string>).detail);
     const onNameUpdate = (e: Event) => setPatientName((e as CustomEvent<string>).detail);
     window.addEventListener('medihug-avatar-updated', onAvatarUpdate);
     window.addEventListener('medihug-name-updated', onNameUpdate);
+
+    (async () => {
+      try {
+        const sessionRes = await fetch('/api/auth/session');
+        const session = await sessionRes.json().catch(() => null);
+        if (cancelled) return;
+        if (!sessionRes.ok || !session) {
+          const raw = localStorage.getItem('medihug_patient');
+          const cached = raw ? JSON.parse(raw) as { phone?: string; name?: string } : null;
+          if (cached?.phone) {
+            setPatientPhone(cached.phone);
+            if (cached.name) setPatientName(cached.name);
+          }
+          setAvatarLoading(false);
+          setAuthChecked(true);
+          return;
+        }
+        const phone = session.patient?.phone as string | undefined;
+        if (!phone) {
+          localStorage.removeItem('medihug_patient');
+          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+          setAvatarLoading(false);
+          setAuthChecked(true);
+          return;
+        }
+        const name = session.patient.name as string | undefined;
+        localStorage.setItem('medihug_patient', JSON.stringify({ phone, name }));
+        setPatientPhone(phone);
+        if (name) setPatientName(name);
+        setAuthChecked(true);
+
+        fetch(`/api/patient/points?phone=${encodeURIComponent(phone)}`)
+          .then(r => r.ok ? r.json() : null)
+          .then(d => { if (d && !cancelled) setPointsBalance(d.balance ?? 0); })
+          .catch(() => {});
+        fetch(`/api/patient/profile?phone=${encodeURIComponent(phone)}`)
+          .then(r => r.json())
+          .then(d => {
+            if (cancelled) return;
+            // Non-patient accounts (admins etc.) must never land in the patient portal, even if
+            // they went through the patient sign-in/OTP flow — kick them to their real portal.
+            // A phone can hold several roles; it only needs to be a patient among them.
+            const roles: string[] = d.user?.roles ?? (d.user?.role ? [d.user.role] : []);
+            if (d.user?.role && !roles.includes('PATIENT')) {
+              setPortalBlocked(true);
+              const ADMIN_ROLES = ['SUPER_ADMIN', 'CO_ADMIN', 'PARTNER_MANAGER', 'POS_ADMIN', 'SUPPORT_ADMIN', 'MODERATOR'];
+              signOut(ADMIN_ROLES.includes(d.user.role) ? '/admin/login' : '/signin');
+              return;
+            }
+            if (d.user?.profileImage) setAvatarUrl(d.user.profileImage);
+            if (d.user?.name) setPatientName(d.user.name);
+          })
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setAvatarLoading(false); });
+      } catch {
+        if (!cancelled) {
+          setAvatarLoading(false);
+          setAuthChecked(true);
+        }
+      }
+    })();
+
     return () => {
+      cancelled = true;
       window.removeEventListener('medihug-avatar-updated', onAvatarUpdate);
       window.removeEventListener('medihug-name-updated', onNameUpdate);
     };
@@ -259,7 +299,7 @@ export default function PatientLayout({ children }: { children: React.ReactNode 
             </div>
           )}
           <button
-            onClick={() => { localStorage.removeItem('medihug_patient'); router.replace('/signin'); }}
+            onClick={() => { signOut(); }}
             title={collapsed ? (mm ? 'ထွက်ရန်' : 'Sign Out') : undefined}
             className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all ${collapsed ? 'justify-center' : ''}`}
           >

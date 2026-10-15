@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
-import { signAdminToken } from '@/lib/jwt';
+import { sessionCookieOptions, signAdminToken } from '@/lib/jwt';
 import { isAdminRole } from '@/lib/permissions';
 import { withDbRetry } from '@/lib/dbRetry';
 
@@ -46,13 +46,7 @@ export async function POST(req: NextRequest) {
       user: { id: user.id, name: user.name, phone: user.phone, role: user.role },
     });
 
-    res.cookies.set('admin_token', token, {
-      httpOnly: true,
-      secure:   process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path:     '/',
-      maxAge:   60 * 60 * 24 * 60, // 60 days
-    });
+    res.cookies.set('admin_token', token, sessionCookieOptions());
 
     return res;
   } catch {

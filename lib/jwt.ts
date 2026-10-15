@@ -13,11 +13,24 @@ export interface AdminTokenPayload {
   clinicId?: string;
 }
 
+/** Login session lifetime. JWT `exp` and the cookie `maxAge` must stay the same length. */
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+export function sessionCookieOptions(maxAge = SESSION_MAX_AGE_SECONDS) {
+  return {
+    httpOnly: true as const,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge,
+  };
+}
+
 export async function signAdminToken(payload: AdminTokenPayload): Promise<string> {
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('60d')
+    .setExpirationTime('30d')
     .sign(SECRET);
 }
 
@@ -35,6 +48,8 @@ export const signDoctorToken   = signAdminToken;
 export const verifyDoctorToken = verifyAdminToken;
 export const signPartnerToken   = signAdminToken;
 export const verifyPartnerToken = verifyAdminToken;
+export const signPatientToken   = signAdminToken;
+export const verifyPatientToken = verifyAdminToken;
 
 export interface ResetTokenPayload {
   userId: string;

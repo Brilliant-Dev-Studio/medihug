@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
+import { sessionCookieOptions, signPatientToken } from '@/lib/jwt';
 
 /* ── POST /api/auth/otp/verify — checks a code sent via /api/auth/otp/send ── */
 export async function POST(req: NextRequest) {
@@ -26,7 +27,14 @@ export async function POST(req: NextRequest) {
 
     await db.passwordResetOtp.update({ where: { id: otp.id }, data: { consumed: true } });
 
-    return NextResponse.json({ success: true });
+    const res = NextResponse.json({ success: true });
+    const user = await db.user.findUnique({ where: { phone }, select: { id: true, name: true } });
+    // New registration has no account yet — /api/auth/register sets the cookie after it creates one.
+    if (user) {
+      const token = await signPatientToken({ id: user.id, name: user.name, phone, role: 'PATIENT' });
+      res.cookies.set('patient_token', token, sessionCookieOptions());
+    }
+    return res;
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: 'Server error. ထပ်မံ ကြိုးစားပါ။' }, { status: 500 });

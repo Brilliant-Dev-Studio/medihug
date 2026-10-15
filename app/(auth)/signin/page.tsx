@@ -72,11 +72,11 @@ export default function SignInPage() {
           { icon: 'ℹ️', duration: 8000 });
       }
 
-      // Doctor account: real credentials already verified, session cookie set.
+      // Doctor account: password already checked and doctor_token set for 30 days.
+      // The portal itself is the session — don't ask for the mock OTP again.
       if (data.matched && data.role === 'DOCTOR') {
-        sessionStorage.setItem('medihug_login_role', 'DOCTOR');
-        toast.success(mm ? 'OTP ကုဒ် ပေးပို့ပြီးပါပြီ' : 'OTP code sent');
-        router.push('/verify');
+        toast.success(mm ? 'ဝင်ရောက်ပြီးပါပြီ' : 'Signed in');
+        window.location.href = '/doctor/dashboard';
         return;
       }
 

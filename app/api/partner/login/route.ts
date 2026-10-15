@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { signPartnerToken } from '@/lib/jwt';
+import { sessionCookieOptions, signPartnerToken } from '@/lib/jwt';
 import { hasRole, verifyRolePassword } from '@/lib/roleAccess';
 
 export async function POST(req: NextRequest) {
@@ -39,13 +39,7 @@ export async function POST(req: NextRequest) {
     });
 
     const res = NextResponse.json({ success: true, name: user.name, phone: user.phone });
-    res.cookies.set('partner_token', token, {
-      httpOnly: true,
-      secure:   process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path:     '/',
-      maxAge:   60 * 60 * 24 * 60,
-    });
+    res.cookies.set('partner_token', token, sessionCookieOptions());
     return res;
   } catch (e) {
     console.error(e);

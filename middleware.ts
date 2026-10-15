@@ -1,9 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyAdminToken, verifyDoctorToken, verifyPartnerToken } from '@/lib/jwt';
+import { verifyAdminToken, verifyDoctorToken, verifyPartnerToken, verifyPatientToken } from '@/lib/jwt';
 import { isAdminRole } from '@/lib/permissions';
+
+/** Where a still-valid login cookie should land, so a return visit skips OTP. */
+async function portalForPublicEntry(req: NextRequest): Promise<string | null> {
+  const patientToken = req.cookies.get('patient_token')?.value;
+  if (patientToken) {
+    const patient = await verifyPatientToken(patientToken);
+    if (patient?.role === 'PATIENT' && patient.phone) return '/patient/dashboard';
+  }
+
+  const doctorToken = req.cookies.get('doctor_token')?.value;
+  if (doctorToken) {
+    const doctor = await verifyDoctorToken(doctorToken);
+    if (doctor?.role === 'DOCTOR' && doctor.doctorId) return '/doctor/dashboard';
+  }
+
+  const partnerToken = req.cookies.get('partner_token')?.value;
+  if (partnerToken) {
+    const partner = await verifyPartnerToken(partnerToken);
+    if (partner?.role === 'PARTNER' && partner.clinicId) return '/partner/dashboard';
+  }
+
+  const adminToken = req.cookies.get('admin_token')?.value;
+  if (adminToken) {
+    const admin = await verifyAdminToken(adminToken);
+    if (admin && isAdminRole(admin.role)) return '/admin/dashboard';
+  }
+
+  return null;
+}
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (pathname === '/' || pathname === '/signin' || pathname === '/register' || pathname === '/verify') {
+    const dest = await portalForPublicEntry(req);
+    if (dest) return NextResponse.redirect(new URL(dest, req.url));
+  }
+
+  if (pathname === '/admin/login') {
+    const token = req.cookies.get('admin_token')?.value;
+    const payload = token ? await verifyAdminToken(token) : null;
+    if (payload && isAdminRole(payload.role)) {
+      return NextResponse.redirect(new URL('/admin/dashboard', req.url));
+    }
+  }
+
+  if (pathname === '/doctor/login') {
+    const token = req.cookies.get('doctor_token')?.value;
+    const payload = token ? await verifyDoctorToken(token) : null;
+    if (payload?.role === 'DOCTOR' && payload.doctorId) {
+      return NextResponse.redirect(new URL('/doctor/dashboard', req.url));
+    }
+  }
+
+  if (pathname === '/partner/login') {
+    const token = req.cookies.get('partner_token')?.value;
+    const payload = token ? await verifyPartnerToken(token) : null;
+    if (payload?.role === 'PARTNER' && payload.clinicId) {
+      return NextResponse.redirect(new URL('/partner/dashboard', req.url));
+    }
+  }
 
   // Guard /admin routes (except /admin/login)
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
@@ -93,5 +151,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/doctor/:path*', '/partner/:path*'],
+  matcher: ['/', '/signin', '/register', '/verify', '/admin/:path*', '/doctor/:path*', '/partner/:path*'],
 };

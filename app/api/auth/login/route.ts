@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { signDoctorToken } from '@/lib/jwt';
+import { sessionCookieOptions, signDoctorToken } from '@/lib/jwt';
 import { hasRole, verifyRolePassword } from '@/lib/roleAccess';
 
 /* ── POST /api/auth/login ──
@@ -43,13 +43,7 @@ export async function POST(req: NextRequest) {
     });
 
     const res = NextResponse.json({ matched: true, role: 'DOCTOR', name: user.name, phone: user.phone });
-    res.cookies.set('doctor_token', token, {
-      httpOnly: true,
-      secure:   process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path:     '/',
-      maxAge:   60 * 60 * 24 * 60,
-    });
+    res.cookies.set('doctor_token', token, sessionCookieOptions());
     return res;
   } catch (e) {
     console.error(e);
