@@ -42,6 +42,15 @@ interface NavGroup {
 
 const CS = '/admin/coming-soon';
 
+const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  CO_ADMIN: 'Co-Admin',
+  PARTNER_MANAGER: 'Partner Manager',
+  POS_ADMIN: 'POS Admin',
+  SUPPORT_ADMIN: 'Support Admin',
+  MODERATOR: 'Moderator',
+};
+
 const navGroups: NavGroup[] = [
   {
     label: 'Main',
@@ -172,11 +181,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [role, setRole]     = useState<string | null>(null);
   const [roleLoading, setRoleLoading] = useState(true);
+  const [me, setMe] = useState<{ name?: string; phone?: string } | null>(null);
 
   useEffect(() => {
     if (pathname === '/admin/login') return;
     fetch('/api/admin/me').then(r => r.json()).then(d => {
       setRole(d.admin?.role ?? null);
+      setMe(d.admin ? { name: d.admin.name, phone: d.admin.phone } : null);
       setRoleLoading(false);
     }).catch(() => setRoleLoading(false));
   }, [pathname]);
@@ -224,6 +235,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (pathname === '/admin/login') return <>{children}</>;
 
+  const roleLabel = role ? (ROLE_LABELS[role] ?? role) : '';
+  const displayName = me?.name?.trim() || roleLabel || 'Admin';
+
   // A plain element, not a component defined here: a component declared inside AdminLayout gets a
   // new identity on every render, so React remounted the whole sidebar (and reset its scroll to
   // the top) each time the page or any layout state changed.
@@ -239,7 +253,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <p className="text-sm font-bold text-white leading-tight">MediHug</p>
             <div className="flex items-center gap-1 mt-0.5">
               <ShieldCheck className="w-2.5 h-2.5 text-teal-400" />
-              <p className="text-[10px] text-teal-400 leading-tight font-semibold">Super Admin</p>
+              <p className="text-[10px] text-teal-400 leading-tight font-semibold">{roleLabel}</p>
             </div>
           </div>
         </div>
@@ -338,11 +352,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="flex items-center gap-3 px-3 py-2.5 mb-1">
           <div className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0"
             style={{ background: 'rgba(255,255,255,0.2)' }}>
-            A
+            {displayName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-white truncate">Super Admin</p>
-            <p className="text-[10px] text-white/40 truncate">09265577723</p>
+            <p className="text-xs font-bold text-white truncate">{displayName}</p>
+            <p className="text-[10px] text-white/40 truncate">{me?.phone ?? ''}</p>
           </div>
         </div>
         <button
@@ -391,7 +405,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <p className="text-sm font-bold text-gray-800">
               {navGroups.flatMap(g => g.items).flatMap(i => [i, ...(i.children ?? [])]).find(i => pathname === i.href || pathname.startsWith(i.href + '/'))?.en ?? 'Admin Portal'}
             </p>
-            <p className="text-[11px] text-gray-400 leading-none mt-0.5">MediHug Super Admin</p>
+            <p className="text-[11px] text-gray-400 leading-none mt-0.5">MediHug {roleLabel}</p>
           </div>
           <div className="flex items-center gap-3">
             <NotificationBellButton />
