@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Search, Filter, ChevronLeft, ChevronRight, X, ChevronDown,
-  Loader2, Package, Eye, ShoppingBag,
+  Loader2, Package, Eye, ShoppingBag, Plus,
 } from 'lucide-react';
 
 const PRIMARY = '#2ab5ad';
@@ -80,6 +80,11 @@ export default function AdminOrdersPage() {
             </div>
           ))}
         </div>
+        <Link href="/admin/orders/new"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
+          style={{ backgroundColor: PRIMARY }}>
+          <Plus className="w-4 h-4" /> New Order
+        </Link>
       </div>
 
       {/* Search + filter bar */}

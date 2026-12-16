@@ -45,9 +45,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     // Restore stock if an order is cancelled after having reserved it.
     if (status === 'CANCELLED' && before.status !== 'CANCELLED') {
-      const items = await db.orderItem.findMany({ where: { orderId: id }, select: { productId: true, quantity: true } });
+      // Sized items reserved stock on the ProductSize row (see checkout), so restore it there.
+      const items = await db.orderItem.findMany({ where: { orderId: id }, select: { productId: true, sizeId: true, quantity: true } });
       await Promise.all(
-        items.map(i => db.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity } } }))
+        items.map(i => i.sizeId
+          ? db.productSize.update({ where: { id: i.sizeId }, data: { stock: { increment: i.quantity } } })
+          : db.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity } } }))
       );
     }
 

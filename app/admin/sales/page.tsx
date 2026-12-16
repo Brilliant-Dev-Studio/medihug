@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShoppingCart, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react';
+import Link from 'next/link';
+import { ShoppingCart, ChevronLeft, ChevronRight, Loader2, Search, X, Plus } from 'lucide-react';
 
 const PRIMARY = '#2ab5ad';
 
@@ -83,9 +84,16 @@ export default function SalesPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-xl font-bold text-gray-800">Sales</h1>
-        <p className="text-sm text-gray-400 mt-0.5">Every completed transaction — product, consultation, program — in one place</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-gray-800">Sales</h1>
+          <p className="text-sm text-gray-400 mt-0.5">Every completed transaction — product, consultation, program — in one place</p>
+        </div>
+        <Link href="/admin/orders/new"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white shrink-0"
+          style={{ backgroundColor: PRIMARY }}>
+          <Plus className="w-4 h-4" /> New Sale
+        </Link>
       </div>
 
       {/* Totals */}
