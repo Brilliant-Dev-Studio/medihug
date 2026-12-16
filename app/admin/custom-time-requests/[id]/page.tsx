@@ -7,6 +7,7 @@ import {
   Hourglass, CheckCircle2, XCircle,
 } from 'lucide-react';
 import { useLang } from '../../../lib/LanguageContext';
+import PatientMessageBox from '@/components/admin/PatientMessageBox';
 
 const PRIMARY = '#2ab5ad';
 const AVATAR_COLORS = ['#2ab5ad', '#8b5cf6', '#f59e0b', '#3b82f6', '#10b981', '#ef4444'];
@@ -110,6 +111,8 @@ export default function CustomTimeRequestDetailPage({ params }: { params: Promis
               </div>
             </div>
           </div>
+
+          <PatientMessageBox kind="customTimeRequest" id={req.id} patientName={req.user.name} mm={mm} />
 
           {/* Doctor + meta */}
           <div className="bg-white rounded-2xl border border-gray-100 p-5 flex flex-col gap-4">

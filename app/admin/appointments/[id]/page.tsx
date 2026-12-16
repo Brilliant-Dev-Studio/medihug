@@ -14,6 +14,7 @@ import {
 import { useLang } from '../../../lib/LanguageContext';
 import ImageLightbox from '@/components/admin/ImageLightbox';
 import RefundPanel from '@/components/admin/RefundPanel';
+import PatientMessageBox from '@/components/admin/PatientMessageBox';
 
 export default function AdminAppointmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -116,6 +117,8 @@ export default function AdminAppointmentDetailPage({ params }: { params: Promise
               </div>
             </div>
           </div>
+
+          <PatientMessageBox kind="appointment" id={appt.id} patientName={appt.user.name} mm={mm} />
 
           {/* Doctor + meta */}
           <div className="bg-white rounded-2xl border border-gray-100 p-5 flex flex-col gap-4">
