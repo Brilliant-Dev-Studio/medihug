@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { requireAdmin } from '@/lib/adminAuth';
+import { logAudit } from '@/lib/audit';
 
 /* ── GET /api/admin/custom-time-requests/[id] ── */
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdmin(req, 'dashboard.view');
+  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
   try {
     const { id } = await params;
     const request = await db.customTimeRequest.findUnique({
@@ -25,6 +30,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
  * for the requested date/time, so it flows into the normal appointments list.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdmin(req, 'dashboard.view');
+  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
   try {
     const { id } = await params;
     const { status } = await req.json();
@@ -60,6 +68,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
 
       return updated;
+    });
+
+    logAudit({
+      admin, action: 'UPDATE', entityType: 'CustomTimeRequest', entityId: id,
+      before: { status: existing.status }, after: { status: request.status },
     });
 
     return NextResponse.json({ request });
